@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Horoscope">
+<meta name="theme-color" content="#c9a84c">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Horoscope — 1 Year Animation</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600&family=Noto+Sans+JP:wght@300;400&display=swap');
+  :root { --bg:#04050f; --gold:#c9a84c; --gold2:#f0d080; --silver:#b8c4d4; }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--silver); font-family:'Noto Sans JP',sans-serif;
+    display:flex; flex-direction:column; align-items:center; min-height:100vh; padding:16px; overflow-x:hidden; }
+  h1 { font-family:'Cinzel',serif; color:var(--gold); font-size:clamp(13px,2.8vw,20px);
+    letter-spacing:.2em; text-align:center; margin-bottom:4px; text-shadow:0 0 20px var(--gold); }
+  #subtitle { font-size:10px; color:#7a8aaa; letter-spacing:.15em; margin-bottom:14px; text-align:center; }
+  #main-wrap { display:flex; flex-direction:row; gap:22px; align-items:flex-start; width:100%; max-width:980px; }
+  #chart-wrap { flex:0 0 auto; }
+  canvas#chart { display:block; border-radius:50%;
+    box-shadow:0 0 60px rgba(201,168,76,.15),0 0 120px rgba(40,60,120,.25); }
+  #side-panel { flex:1; display:flex; flex-direction:column; gap:12px; min-width:190px; }
+  .panel-box { background:rgba(10,14,36,.88); border:1px solid rgba(201,168,76,.18); border-radius:10px; padding:12px 14px; }
+  .panel-box h3 { font-family:'Cinzel',serif; font-size:10px; color:var(--gold); letter-spacing:.2em;
+    margin-bottom:8px; border-bottom:1px solid rgba(201,168,76,.12); padding-bottom:5px; }
+  .planet-row { display:flex; align-items:center; gap:6px; padding:3px 0; font-size:11px;
+    border-bottom:1px solid rgba(255,255,255,.04); }
+  .planet-symbol { font-size:15px; width:20px; text-align:center; }
+  .planet-name   { width:52px; color:#aab8cc; font-size:10px; }
+  .planet-sign   { font-size:14px; width:20px; text-align:center; }
+  .planet-deg    { color:#7a8aaa; font-size:9px; flex:1; }
+  .planet-house  { color:var(--gold); font-size:9px; width:38px; text-align:right; }
+  .retro { color:#e07060; font-size:8px; margin-left:2px; }
+  #time-display { font-family:'Cinzel',serif; font-size:clamp(14px,3.5vw,24px); color:var(--gold2);
+    text-align:center; letter-spacing:.1em; text-shadow:0 0 15px rgba(240,208,128,.45); }
+  #date-display { font-size:10px; color:#7a8aaa; text-align:center; margin-top:3px; letter-spacing:.12em; }
+  #asc-display  { font-size:11px; color:var(--silver); text-align:center; margin-top:6px; }
+  #asc-display span { color:var(--gold); font-size:14px; }
+  #day-counter  { font-family:'Cinzel',serif; font-size:11px; color:#7a8aaa; text-align:center; margin-top:4px; letter-spacing:.1em; }
+  #day-counter em { color:var(--gold2); font-style:normal; }
+  #controls { display:flex; flex-direction:column; gap:9px; margin-top:10px; }
+  .ctrl-row { display:flex; align-items:center; gap:8px; }
+  .ctrl-label { font-size:10px; color:#5a6a88; letter-spacing:.1em; width:48px; }
+  .speed-val { font-size:10px; color:var(--gold); width:42px; text-align:right; }
+  .btn-row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; }
+  button { background:rgba(201,168,76,.1); border:1px solid rgba(201,168,76,.35); color:var(--gold);
+    font-family:'Cinzel',serif; font-size:10px; padding:5px 13px; border-radius:4px; cursor:pointer;
+    letter-spacing:.1em; transition:all .2s; }
+  button:hover { background:rgba(201,168,76,.25); box-shadow:0 0 10px rgba(201,168,76,.2); }
+  #progress-wrap { position:relative; margin-top:2px; }
+  #timeline-slider { width:100%; accent-color:var(--gold); cursor:pointer; height:4px; }
+  #month-markers { display:flex; justify-content:space-between; margin-top:3px; padding:0 1px; }
+  .month-mark { font-size:9px; color:#8899aa; letter-spacing:0; }
+  #house-list { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; font-size:9px; color:#7a8aaa; }
+  .house-item { display:flex; gap:4px; align-items:center; }
+  .house-num  { color:var(--gold); font-family:'Cinzel',serif; width:20px; font-size:9px; }
+  .house-sign-sym { font-size:12px; }
+  .house-deg-sm   { color:#445; font-size:8px; }
+  #season-box { text-align:center; padding:8px; }
+  #season-icon { font-size:28px; display:block; margin-bottom:4px; }
+  #season-name { font-family:'Cinzel',serif; font-size:11px; color:var(--gold); letter-spacing:.15em; }
+  #sun-sign-info { font-size:10px; color:#7a8aaa; margin-top:3px; }
+  /* Aspect table */
+  #aspect-wrap { width:100%; max-width:980px; margin-top:18px; }
+  #aspect-grid { overflow-x:auto; }
+  table.asp-table { border-collapse:collapse; width:100%; font-size:10px; table-layout:fixed; }
+  table.asp-table th, table.asp-table td { text-align:center; padding:4px 2px;
+    border:1px solid rgba(255,255,255,.05); white-space:nowrap; width:42px; }
+  table.asp-table th { font-family:'Cinzel',serif; color:#7a8aaa; font-size:9px; font-weight:normal; background:rgba(0,0,0,.2); }
+  table.asp-table td.row-header { font-family:'Cinzel',serif; color:#7a8aaa; font-size:9px; background:rgba(0,0,0,.2); }
+  table.asp-table td.asp-cell { font-size:12px; cursor:default; }
+  table.asp-table td.asp-none { color:#1e2030; }
+  table.asp-table td.asp-con  { background:rgba(248,240,128,.12); color:#f8f080; }
+  table.asp-table td.asp-sex  { background:rgba(136,224,136,.10); color:#88e088; }
+  table.asp-table td.asp-squ  { background:rgba(224,96,96,.12);   color:#e06060; }
+  table.asp-table td.asp-tri  { background:rgba(136,168,240,.12); color:#88a8f0; }
+  table.asp-table td.asp-opp  { background:rgba(224,96,224,.12);  color:#e060e0; }
+  table.asp-table td.asp-self { background:rgba(255,255,255,.03); color:#334; }
+  .asp-legend { display:flex; gap:14px; flex-wrap:wrap; margin-top:8px; font-size:10px; }
+  .asp-legend-item { display:flex; align-items:center; gap:4px; }
+  .asp-legend-sym { font-size:13px; }
+  @media (max-width:680px) {
+    body { padding: 8px; }
+    #main-wrap { flex-direction:column; align-items:center; gap:12px; }
+    #side-panel { width:100%; max-width:100%; }
+    canvas#chart { width: min(92vw, 420px); height: min(92vw, 420px); }
+    #aspect-wrap { margin-top:12px; }
+    table.asp-table th, table.asp-table td { width:30px; font-size:9px; padding:2px 1px; }
+    .asp-legend { gap:8px; font-size:9px; }
+    h1 { font-size:13px; }
+    #subtitle { font-size:9px; }
+    .btn-row button { padding:6px 10px; font-size:10px; }
+    #controls { gap:7px; }
+  }
+  /* セーフエリア対応（iPhone ノッチ・Dynamic Island） */
+  body {
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding-left: max(8px, env(safe-area-inset-left));
+    padding-right: max(8px, env(safe-area-inset-right));
+  }
+</style>
+</head>
+<body>
+
+<h1>HOROSCOPE — 1 YEAR ANIMATION</h1>
+<div id="subtitle"><span id="subtitle-city">東京 35°41′N 139°41′E</span> ｜ <span id="subtitle-range">2026.05.24 12:50 JST 起点 → 2027.05.24</span></div>
+
+<div id="main-wrap">
+  <div id="chart-wrap">
+    <canvas id="chart" width="430" height="430"></canvas>
+  </div>
+  <div id="side-panel">
+    <div class="panel-box">
+      <div id="time-display">--:--</div>
+      <div id="date-display">----.--.--</div>
+      <div id="asc-display">AC: <span id="asc-val">--</span></div>
+      <div id="day-counter">Day <em id="day-num">0</em> / 365</div>
+      <div id="controls">
+        <div class="ctrl-row" style="gap:6px;margin-bottom:4px;">
+          <span class="ctrl-label" style="width:auto;white-space:nowrap;font-size:9px;color:#c9a84c;">都市</span>
+          <select id="city-select"
+            style="flex:1;background:rgba(10,14,36,.9);border:1px solid rgba(201,168,76,.4);
+            color:#f0d080;font-size:11px;padding:4px 6px;border-radius:4px;outline:none;cursor:pointer;">
+          </select>
+        </div>
+        <div class="ctrl-row" style="gap:6px;margin-bottom:4px;">
+          <span class="ctrl-label" style="width:auto;white-space:nowrap;font-size:9px;color:#c9a84c;">起点日時</span>
+          <input type="datetime-local" id="start-date-input"
+            style="flex:1;background:rgba(10,14,36,.9);border:1px solid rgba(201,168,76,.55);
+            color:#f0d080;font-size:11px;padding:4px 6px;border-radius:4px;outline:none;color-scheme:dark;">
+          <button id="btn-start-set" style="padding:4px 10px;font-size:10px;">SET</button>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">SPEED</span>
+          <input type="number" id="speed-input" min="1" max="525600" step="1" value="60"
+            style="width:80px;background:rgba(10,14,36,.9);border:1px solid rgba(201,168,76,.4);
+            color:#f0d080;font-family:'Cinzel',serif;font-size:13px;padding:4px 8px;
+            border-radius:4px;text-align:right;outline:none;">
+          <span class="speed-val">分/秒</span>
+        </div>
+        <div class="btn-row">
+          <button id="btn-play">▶ PLAY</button>
+          <button id="btn-pause">⏸ PAUSE</button>
+          <button id="btn-reset">↺ RESET</button>
+        </div>
+        <div id="progress-wrap">
+          <input type="range" id="timeline-slider" min="0" max="365" step="0.01" value="0">
+        </div>
+        <div id="month-markers"></div>
+        <div class="ctrl-row" style="margin-top:8px;gap:6px;">
+          <span class="ctrl-label" style="width:auto;white-space:nowrap;font-size:9px;">日付指定</span>
+          <input type="date" id="date-input" min="2026-05-24" max="2027-05-24" value="2026-05-24"
+            style="flex:1;background:rgba(10,14,36,.9);border:1px solid rgba(201,168,76,.4);
+            color:#f0d080;font-size:11px;padding:4px 6px;border-radius:4px;outline:none;color-scheme:dark;">
+          <button id="btn-goto" style="padding:4px 10px;font-size:10px;">GO</button>
+        </div>
+      </div>
+    </div>
+    <div class="panel-box" id="season-box">
+      <span id="season-icon">☀️</span>
+      <div id="season-name">--</div>
+      <div id="sun-sign-info">太陽星座: --</div>
+    </div>
+    <div class="panel-box">
+      <h3>PLANETS 天体</h3>
+      <div id="planet-table"></div>
+    </div>
+    <div class="panel-box">
+      <h3>SENSITIVE POINTS 感受点</h3>
+      <div id="sensitive-table"></div>
+    </div>
+    <div class="panel-box">
+      <h3>HOUSES ハウス</h3>
+      <div id="house-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="aspect-wrap">
+  <div class="panel-box">
+    <h3>ASPECTS アスペクト表</h3>
+    <div id="aspect-grid"></div>
+    <div class="asp-legend">
+      <span class="asp-legend-item"><span class="asp-legend-sym" style="color:#f8f080">☌</span> 合 0°</span>
+      <span class="asp-legend-item"><span class="asp-legend-sym" style="color:#88e088">⚹</span> 六分 60°</span>
+      <span class="asp-legend-item"><span class="asp-legend-sym" style="color:#e06060">□</span> 四分 90°</span>
+      <span class="asp-legend-item"><span class="asp-legend-sym" style="color:#88a8f0">△</span> 三分 120°</span>
+      <span class="asp-legend-item"><span class="asp-legend-sym" style="color:#e060e0">☍</span> 対向 180°</span>
+      <span class="asp-legend-item" style="color:#667;font-size:9px;">数字＝オーブ角度 / 記号＝アスペクト種別</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CONSTANTS ──────────────────────────────────
+// ── CITIES ─────────────────────────────────────
+const CITIES = [
+  // アジア
+  { name:'東京',       name_en:'Tokyo',        lat:35.6833, lon:139.6833, tz:9  },
+  { name:'大阪',       name_en:'Osaka',        lat:34.6937, lon:135.5023, tz:9  },
+  { name:'札幌',       name_en:'Sapporo',      lat:43.0642, lon:141.3469, tz:9  },
+  { name:'福岡',       name_en:'Fukuoka',      lat:33.5904, lon:130.4017, tz:9  },
+  { name:'那覇',       name_en:'Naha',         lat:26.2124, lon:127.6809, tz:9  },
+  { name:'ソウル',     name_en:'Seoul',        lat:37.5665, lon:126.9780, tz:9  },
+  { name:'北京',       name_en:'Beijing',      lat:39.9042, lon:116.4074, tz:8  },
+  { name:'上海',       name_en:'Shanghai',     lat:31.2304, lon:121.4737, tz:8  },
+  { name:'香港',       name_en:'Hong Kong',    lat:22.3193, lon:114.1694, tz:8  },
+  { name:'台北',       name_en:'Taipei',       lat:25.0330, lon:121.5654, tz:8  },
+  { name:'バンコク',   name_en:'Bangkok',      lat:13.7563, lon:100.5018, tz:7  },
+  { name:'シンガポール',name_en:'Singapore',   lat:1.3521,  lon:103.8198, tz:8  },
+  { name:'クアラルンプール',name_en:'Kuala Lumpur',lat:3.1390,lon:101.6869,tz:8},
+  { name:'ジャカルタ', name_en:'Jakarta',      lat:-6.2088, lon:106.8456, tz:7  },
+  { name:'マニラ',     name_en:'Manila',       lat:14.5995, lon:120.9842, tz:8  },
+  { name:'ホーチミン', name_en:'Ho Chi Minh',  lat:10.8231, lon:106.6297, tz:7  },
+  { name:'ムンバイ',   name_en:'Mumbai',       lat:19.0760, lon:72.8777,  tz:5.5},
+  { name:'デリー',     name_en:'Delhi',        lat:28.6139, lon:77.2090,  tz:5.5},
+  { name:'ドバイ',     name_en:'Dubai',        lat:25.2048, lon:55.2708,  tz:4  },
+  { name:'テヘラン',   name_en:'Tehran',       lat:35.6892, lon:51.3890,  tz:3.5},
+  { name:'イスタンブール',name_en:'Istanbul',  lat:41.0082, lon:28.9784,  tz:3  },
+  { name:'モスクワ',   name_en:'Moscow',       lat:55.7558, lon:37.6173,  tz:3  },
+  // ヨーロッパ
+  { name:'ロンドン',   name_en:'London',       lat:51.5074, lon:-0.1278,  tz:0  },
+  { name:'パリ',       name_en:'Paris',        lat:48.8566, lon:2.3522,   tz:1  },
+  { name:'ベルリン',   name_en:'Berlin',       lat:52.5200, lon:13.4050,  tz:1  },
+  { name:'ローマ',     name_en:'Rome',         lat:41.9028, lon:12.4964,  tz:1  },
+  { name:'マドリード', name_en:'Madrid',       lat:40.4168, lon:-3.7038,  tz:1  },
+  { name:'アムステルダム',name_en:'Amsterdam', lat:52.3676, lon:4.9041,   tz:1  },
+  { name:'ウィーン',   name_en:'Vienna',       lat:48.2082, lon:16.3738,  tz:1  },
+  { name:'チューリッヒ',name_en:'Zurich',      lat:47.3769, lon:8.5417,   tz:1  },
+  { name:'ストックホルム',name_en:'Stockholm', lat:59.3293, lon:18.0686,  tz:1  },
+  { name:'アテネ',     name_en:'Athens',       lat:37.9838, lon:23.7275,  tz:2  },
+  // アフリカ・中東
+  { name:'カイロ',     name_en:'Cairo',        lat:30.0444, lon:31.2357,  tz:2  },
+  { name:'ヨハネスブルク',name_en:'Johannesburg',lat:-26.2041,lon:28.0473,tz:2 },
+  { name:'ナイロビ',   name_en:'Nairobi',      lat:-1.2921, lon:36.8219,  tz:3  },
+  { name:'ラゴス',     name_en:'Lagos',        lat:6.5244,  lon:3.3792,   tz:1  },
+  // 南北アメリカ
+  { name:'ニューヨーク',name_en:'New York',    lat:40.7128, lon:-74.0060, tz:-5 },
+  { name:'ロサンゼルス',name_en:'Los Angeles', lat:34.0522, lon:-118.2437,tz:-8 },
+  { name:'シカゴ',     name_en:'Chicago',      lat:41.8781, lon:-87.6298, tz:-6 },
+  { name:'ヒューストン',name_en:'Houston',     lat:29.7604, lon:-95.3698, tz:-6 },
+  { name:'マイアミ',   name_en:'Miami',        lat:25.7617, lon:-80.1918, tz:-5 },
+  { name:'トロント',   name_en:'Toronto',      lat:43.6532, lon:-79.3832, tz:-5 },
+  { name:'バンクーバー',name_en:'Vancouver',   lat:49.2827, lon:-123.1207,tz:-8 },
+  { name:'メキシコシティ',name_en:'Mexico City',lat:19.4326,lon:-99.1332, tz:-6 },
+  { name:'サンパウロ', name_en:'São Paulo',    lat:-23.5505,lon:-46.6333, tz:-3 },
+  { name:'リオデジャネイロ',name_en:'Rio de Janeiro',lat:-22.9068,lon:-43.1729,tz:-3},
+  { name:'ブエノスアイレス',name_en:'Buenos Aires',lat:-34.6037,lon:-58.3816,tz:-3},
+  { name:'サンティアゴ',name_en:'Santiago',    lat:-33.4489,lon:-70.6693, tz:-4 },
+  { name:'ボゴタ',     name_en:'Bogotá',       lat:4.7110,  lon:-74.0721, tz:-5 },
+  // オセアニア
+  { name:'シドニー',   name_en:'Sydney',       lat:-33.8688,lon:151.2093, tz:10 },
+  { name:'メルボルン', name_en:'Melbourne',    lat:-37.8136,lon:144.9631, tz:10 },
+  { name:'オークランド',name_en:'Auckland',    lat:-36.8485,lon:174.7633, tz:12 },
+  { name:'ホノルル',   name_en:'Honolulu',     lat:21.3069, lon:-157.8583,tz:-10},
+];
+
+let currentCity = CITIES[0]; // 東京
+let LAT = currentCity.lat;
+let LON = currentCity.lon;
+let currentTZ = currentCity.tz;
+
+function dateStrToJD(str) {
+  const hasTime = str.includes('T');
+  const [datePart, timePart] = hasTime ? str.split('T') : [str, '12:00'];
+  const [y, m, d] = datePart.split('-').map(Number);
+  const [hh, mi] = (timePart || '12:00').split(':').map(Number);
+  // ローカル時刻 → UTC
+  const utcH = hh - currentTZ + (mi / 60);
+  const A = Math.floor((14-m)/12), Y = y+4800-A, M = m+12*A-3;
+  const jdn = d + Math.floor((153*M+2)/5) + 365*Y + Math.floor(Y/4)
+            - Math.floor(Y/100) + Math.floor(Y/400) - 32045;
+  return jdn - 0.5 + utcH/24;
+}
+
+// 現在日時をローカルタイム（currentTZ基準）で "YYYY-MM-DDTHH:MM" 形式に変換
+function nowLocalStr() {
+  const now = new Date(Date.now() + currentTZ * 3600 * 1000);
+  return now.toISOString().slice(0, 16); // "YYYY-MM-DDTHH:MM"
+}
+
+let startDateStr = nowLocalStr();
+let START_JD = dateStrToJD(startDateStr);
+
+const SIGNS      = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'];
+const SIGN_NAMES = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
+const SIGN_COLORS= ['#e06050','#7cb87c','#f0c850','#6ca0d8','#f0a830','#7cb87c',
+                    '#88a8d0','#904040','#9060b0','#607890','#5890b8','#8868a0'];
+const HOUSE_NAMES= ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
+const TOTAL_DAYS = 365;
+
+// J2000.0基準の軌道要素（黄道座標）
+// L0=平均黄経(°), L1=日運動(°/day), ecc=離心率, peri=近日点黄経(°)
+// 惑星の逆行は軌道計算から自動的に再現される（内惑星・外惑星の会合周期）
+const PLANETS = [
+  { name:'太陽',   sym:'☉', color:'#f8d060',
+    L0:280.46646, L1:0.9856474,  ecc:0.016708, peri:102.93735 },
+  { name:'月',     sym:'☽', color:'#d8e0f0',
+    L0:218.3165,  L1:13.17639648,ecc:0.0549,   peri:318.15,   node0:125.0445, nodeL:-0.05295 },
+  { name:'水星',   sym:'☿', color:'#b0b8d0',
+    L0:252.25084, L1:4.09235,    ecc:0.20563,  peri:77.45779  },
+  { name:'金星',   sym:'♀', color:'#f0c8a0',
+    L0:181.97973, L1:1.60213,    ecc:0.00677,  peri:131.56370 },
+  { name:'火星',   sym:'♂', color:'#e07060',
+    L0:355.45332, L1:0.52403,    ecc:0.09341,  peri:336.04084 },
+  { name:'木星',   sym:'♃', color:'#d8c090',
+    L0:34.40438,  L1:0.08308676, ecc:0.04839,  peri:14.72847  },
+  { name:'土星',   sym:'♄', color:'#c8b878',
+    L0:49.94432,  L1:0.03345972, ecc:0.05415,  peri:92.43194  },
+  { name:'天王星', sym:'♅', color:'#80d8e0',
+    L0:313.23218, L1:0.01174877, ecc:0.04717,  peri:170.96424 },
+  { name:'海王星', sym:'♆', color:'#6080e0',
+    L0:304.88003, L1:0.00598189, ecc:0.00859,  peri:44.97135  },
+  { name:'冥王星', sym:'♇', color:'#9070a0',
+    L0:238.92881, L1:0.00397,    ecc:0.24880,  peri:224.06676 },
+];
+
+// ── ASTRO MATH ─────────────────────────────────
+function mod360(a) { return ((a%360)+360)%360; }
+function toRad(d)  { return d*Math.PI/180; }
+
+// JDから惑星の黄経を計算（J2000.0基準）
+function planetLon(planet, jd) {
+  const T = (jd - 2451545.0) / 36525.0; // ユリウス世紀
+  const d = jd - 2451545.0;             // J2000.0からの日数
+
+  // 平均黄経
+  const L = mod360(planet.L0 + planet.L1 * d);
+  // 平均近点角
+  const M = mod360(L - planet.peri);
+  const Mr = toRad(M);
+  // 中心差（ケプラー方程式の近似解）
+  const C = (2*planet.ecc - planet.ecc**3/4) * Math.sin(Mr)
+          + (5/4) * planet.ecc**2 * Math.sin(2*Mr)
+          + (13/12) * planet.ecc**3 * Math.sin(3*Mr);
+  const Cdeg = C * 180 / Math.PI;
+  return mod360(L + Cdeg);
+}
+
+function jdToLST(jd) {
+  const T = (jd-2451545.0)/36525.0;
+  return mod360(280.46061837 + 360.98564736629*(jd-2451545.0) + 0.000387933*T*T - T**3/38710000 + LON);
+}
+
+const OBL = 23.4393;
+
+function calcMC(ramc) {
+  // 黄道経度としてのMC: tan(MC) = tan(RAMC) / cos(OBL)
+  // atan2で象限を正しく処理し、RAMCと同じ半球（0-180 or 180-360）に収める
+  const r = toRad(ramc), e = toRad(OBL);
+  let mc = Math.atan2(Math.sin(r), Math.cos(r) * Math.cos(e)) * 180 / Math.PI;
+  mc = mod360(mc);
+  // RAMCが0-180°のときMCも0-180°、RAMCが180-360°のときMCも180-360°
+  const ramcHalf = ramc < 180 ? 0 : 1;
+  const mcHalf   = mc   < 180 ? 0 : 1;
+  if (ramcHalf !== mcHalf) mc = mod360(mc + 180);
+  return mc;
+}
+
+function calcAscendant(ramc) {
+  const r = toRad(ramc), e = toRad(OBL), phi = toRad(LAT);
+  let asc = Math.atan2(Math.cos(r), -(Math.sin(r) * Math.cos(e) + Math.tan(phi) * Math.sin(e))) * 180 / Math.PI;
+  asc = mod360(asc);
+  // ASCはMCの東側（黄道を順行方向に0〜180°先）
+  const mc = calcMC(ramc);
+  if (mod360(asc - mc) > 180) asc = mod360(asc + 180);
+  return asc;
+}
+
+// 等ハウス方式: ASCを第1ハウス起点に30°ずつ
+function calcHouseCusps(ramc) {
+  const asc = calcAscendant(ramc);
+  return Array.from({length: 12}, (_, i) => mod360(asc + i * 30));
+}
+
+function whichHouse(lon, cusps) {
+  // 等ハウス: ASC(cusps[0])からの距離を30°で割る
+  return Math.floor(mod360(lon - cusps[0]) / 30) + 1;
+}
+
+function lonToSign(lon) { return Math.floor(lon/30); }
+function lonInSign(lon)  { return lon%30; }
+
+function getSeason(sunLon) {
+  if      (sunLon<90)  return {icon:'🌸',name:'春分〜夏至'};
+  else if (sunLon<180) return {icon:'☀️',name:'夏至〜秋分'};
+  else if (sunLon<270) return {icon:'🍂',name:'秋分〜冬至'};
+  else                  return {icon:'❄️',name:'冬至〜春分'};
+}
+
+// ── ASPECT TABLE ───────────────────────────────
+const ASP_DEFS = [
+  {ang:0,   orb:8, sym:'☌', cls:'asp-con', name:'合'  },
+  {ang:60,  orb:6, sym:'⚹', cls:'asp-sex', name:'六分'},
+  {ang:90,  orb:8, sym:'□', cls:'asp-squ', name:'四分'},
+  {ang:120, orb:8, sym:'△', cls:'asp-tri', name:'三分'},
+  {ang:180, orb:8, sym:'☍', cls:'asp-opp', name:'対向'},
+];
+
+function findAspect(lonA, lonB) {
+  const diff = Math.abs(mod360(lonA-lonB));
+  const diff2 = Math.min(diff, 360-diff);
+  for (const a of ASP_DEFS) {
+    const orb = Math.abs(diff2-a.ang);
+    if (orb <= a.orb) return {...a, orb:orb.toFixed(1)};
+  }
+  return null;
+}
+
+function updateAspectTable(planetData) {
+  const n = planetData.length;
+  let html = '<table class="asp-table"><thead><tr><th></th>';
+  for (const p of planetData)
+    html += `<th title="${p.name}"><span style="color:${p.color}">${p.sym}</span></th>`;
+  html += '</tr></thead><tbody>';
+  for (let i=0;i<n;i++) {
+    html += `<tr><td class="row-header"><span style="color:${planetData[i].color}">${planetData[i].sym}</span></td>`;
+    for (let j=0;j<n;j++) {
+      if (i===j) {
+        html += `<td class="asp-cell asp-self">—</td>`;
+      } else {
+        const asp = findAspect(planetData[i].lon, planetData[j].lon);
+        if (asp) {
+          const content = j>i ? `${asp.orb}°` : asp.sym;
+          html += `<td class="asp-cell ${asp.cls}" title="${planetData[i].name} × ${planetData[j].name}\n${asp.name}（オーブ ${asp.orb}°）">${content}</td>`;
+        } else {
+          html += `<td class="asp-cell asp-none">·</td>`;
+        }
+      }
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  document.getElementById('aspect-grid').innerHTML = html;
+}
+
+// ── CANVAS ─────────────────────────────────────
+const canvas = document.getElementById('chart');
+const ctx = canvas.getContext('2d');
+const W=canvas.width, H=canvas.height, CX=W/2, CY=H/2, R=W*0.455;
+const trailLength=60, trailData=PLANETS.map(()=>[]);
+
+function lonToAngle(lon, asc) { return mod360(-(lon-asc)+180)*Math.PI/180; }
+
+// ── DRAW ───────────────────────────────────────
+function drawChart(days) {
+  ctx.clearRect(0,0,W,H);
+  const jd=START_JD+days, ramc=jdToLST(jd);
+  const mc=calcMC(ramc), asc=calcAscendant(ramc), cusps=calcHouseCusps(ramc);
+
+  // Background
+  const bg=ctx.createRadialGradient(CX,CY,0,CX,CY,R*1.12);
+  bg.addColorStop(0,'#0b0e22'); bg.addColorStop(1,'#04050f');
+  ctx.fillStyle=bg; ctx.beginPath(); ctx.arc(CX,CY,R*1.18,0,Math.PI*2); ctx.fill();
+
+  // Stars
+  ctx.save();
+  for (let i=0;i<100;i++){
+    const a=i*137.508*Math.PI/180, rr=R*(0.5+0.65*((i*29)%97)/97);
+    const sx=CX+Math.cos(a)*rr, sy=CY+Math.sin(a)*rr;
+    if(sx<4||sx>W-4||sy<4||sy>H-4) continue;
+    ctx.globalAlpha=0.06+0.18*((i*19)%100)/100;
+    ctx.fillStyle='#ccd8ff';
+    ctx.beginPath(); ctx.arc(sx,sy,0.55,0,Math.PI*2); ctx.fill();
+  }
+  ctx.restore();
+
+  const r_outer=R, r_inner=R*0.77, r_house=r_inner, r_center=R*0.24;
+
+  // Zodiac sectors
+  for (let s=0;s<12;s++){
+    const a1=lonToAngle(s*30,asc), a2=lonToAngle((s+1)*30,asc);
+    ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a1)*r_inner,CY+Math.sin(a1)*r_inner);
+    ctx.arc(CX,CY,r_outer,a1,a2,false); ctx.arc(CX,CY,r_inner,a2,a1,true); ctx.closePath();
+    ctx.fillStyle=SIGN_COLORS[s]+'20'; ctx.fill();
+    ctx.strokeStyle=SIGN_COLORS[s]+'44'; ctx.lineWidth=0.5; ctx.stroke();
+    const ma=lonToAngle(s*30+15,asc), sr=(r_inner+r_outer)/2;
+    ctx.save(); ctx.translate(CX+Math.cos(ma)*sr,CY+Math.sin(ma)*sr);
+    ctx.font=`${R*0.062}px serif`; ctx.fillStyle=SIGN_COLORS[s]+'dd';
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(SIGNS[s],0,0); ctx.restore();
+    for (let d=0;d<30;d++){
+      const ta=lonToAngle(s*30+d,asc), tl=d%5===0?R*0.038:R*0.018;
+      ctx.beginPath();
+      ctx.moveTo(CX+Math.cos(ta)*(r_outer-tl),CY+Math.sin(ta)*(r_outer-tl));
+      ctx.lineTo(CX+Math.cos(ta)*r_outer,CY+Math.sin(ta)*r_outer);
+      ctx.strokeStyle='#ffffff1a'; ctx.lineWidth=0.7; ctx.stroke();
+    }
+  }
+
+  // House cusps
+  for (let h=0;h<12;h++){
+    const a=lonToAngle(cusps[h],asc), angular=(h===0||h===3||h===6||h===9);
+    ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a)*r_center,CY+Math.sin(a)*r_center);
+    ctx.lineTo(CX+Math.cos(a)*r_house,CY+Math.sin(a)*r_house);
+    ctx.strokeStyle=angular?'#c9a84caa':'#ffffff1a'; ctx.lineWidth=angular?1.4:0.6; ctx.stroke();
+    // ハウス番号ラベル: cusps[h]〜cusps[h]+30°の中点（第h+1ハウスの中心）
+    const mid = mod360(cusps[h] + 15);
+    const ha=lonToAngle(mid,asc), hr2=r_center+(r_house-r_center)*0.44;
+    ctx.save(); ctx.translate(CX+Math.cos(ha)*hr2,CY+Math.sin(ha)*hr2);
+    ctx.font=`${R*0.042}px 'Cinzel',serif`; ctx.fillStyle='#c9a84c77';
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(HOUSE_NAMES[h],0,0); ctx.restore();
+  }
+
+  // Center
+  ctx.beginPath(); ctx.arc(CX,CY,r_center,0,Math.PI*2);
+  const cg=ctx.createRadialGradient(CX,CY,0,CX,CY,r_center);
+  cg.addColorStop(0,'#10153088'); cg.addColorStop(1,'#04050f00');
+  ctx.fillStyle=cg; ctx.fill(); ctx.strokeStyle='#c9a84c33'; ctx.lineWidth=1; ctx.stroke();
+
+  // Planet positions（JD直接渡し・逆行は速度から自動検出）
+  const planetData = PLANETS.map((p, i) => {
+    const lon  = planetLon(p, jd);
+    const lon2 = planetLon(p, jd + 1);
+    const retro = mod360(lon2 - lon) > 180;
+    return { ...p, lon, sign:lonToSign(lon), deg:lonInSign(lon), house:whichHouse(lon,cusps), retro };
+  });
+
+  // ── 感受点 ─────────────────────────────────
+  const sunLon  = planetData[0].lon;
+  const moonLon = planetData[1].lon;
+
+  // フォーチュン (昼: ASC + Moon - Sun / 夜: ASC + Sun - Moon)
+  const isDaytime = mod360(sunLon - asc) < 180;
+  const fortuneLon = isDaytime
+    ? mod360(asc + moonLon - sunLon)
+    : mod360(asc + sunLon - moonLon);
+
+  // ノード（月の平均昇交点 J2000基準）
+  const nodeD = jd - 2451545.0;
+  const northNodeLon = mod360(125.0445 - 0.0529539 * nodeD);
+  const southNodeLon = mod360(northNodeLon + 180);
+
+  // リリス（月の平均遠地点）
+  const lilithLon = mod360(83.3532 + 0.1114041 * nodeD);
+
+  // カイロン（近似軌道要素 J2000基準）
+  const chironLon = mod360(208.667 + 0.01985 * nodeD);
+
+  // バーテックス（西の電気点: 90°-LAT の補助天球での西点）
+  // 近似: MC + 90° を緯度補正
+  const vertexLon = mod360(mc + 90 + (LAT / 90) * 10);
+
+  const SENSITIVE = [
+    { name:'AC',       sym:'AC',  color:'#f0d080', lon: asc,          isSensitive:true },
+    { name:'DC',       sym:'DC',  color:'#f0d08099', lon: mod360(asc+180), isSensitive:true },
+    { name:'MC',       sym:'MC',  color:'#80d0f0', lon: mc,           isSensitive:true },
+    { name:'IC',       sym:'IC',  color:'#80d0f099', lon: mod360(mc+180),  isSensitive:true },
+    { name:'フォーチュン', sym:'⊕', color:'#e8c060', lon: fortuneLon,   isSensitive:true },
+    { name:'ノード(北)', sym:'☊',  color:'#c8a0f0', lon: northNodeLon, isSensitive:true },
+    { name:'ノード(南)', sym:'☋',  color:'#c8a0f080', lon: southNodeLon, isSensitive:true },
+    { name:'リリス',   sym:'⚸',   color:'#c06080', lon: lilithLon,    isSensitive:true },
+    { name:'カイロン', sym:'⚷',   color:'#90b890', lon: chironLon,    isSensitive:true },
+    { name:'バーテックス',sym:'Vx',color:'#a090d0', lon: vertexLon,    isSensitive:true },
+  ].map(s => ({ ...s, sign:lonToSign(s.lon), deg:lonInSign(s.lon), house:whichHouse(s.lon,cusps), retro:false }));
+
+  // Trails
+  if (Math.floor(days*10)%2===0) {
+    for (let i=4;i<PLANETS.length;i++){
+      trailData[i].push({lon:planetData[i].lon,days});
+      if(trailData[i].length>trailLength*5) trailData[i].shift();
+    }
+  }
+  for (let i=4;i<PLANETS.length;i++){
+    const trail=trailData[i]; if(trail.length<2) continue;
+    for (let t=1;t<trail.length;t++){
+      const age=trail.length-t, alpha=Math.max(0,0.35-age/trail.length*0.35);
+      const a1t=lonToAngle(trail[t-1].lon,asc), a2t=lonToAngle(trail[t].lon,asc);
+      const rr=r_center+(r_house-r_center)*0.33;
+      ctx.beginPath();
+      ctx.moveTo(CX+Math.cos(a1t)*rr,CY+Math.sin(a1t)*rr);
+      ctx.lineTo(CX+Math.cos(a2t)*rr,CY+Math.sin(a2t)*rr);
+      ctx.strokeStyle=PLANETS[i].color+Math.round(alpha*255).toString(16).padStart(2,'0');
+      ctx.lineWidth=0.8; ctx.stroke();
+    }
+  }
+
+  // Aspects on chart
+  const ASP_CHART=[
+    {ang:0,col:'#f8f88060',orb:8},{ang:60,col:'#88e08850',orb:6},
+    {ang:90,col:'#e0606060',orb:8},{ang:120,col:'#88a8f060',orb:8},{ang:180,col:'#e060e060',orb:8},
+  ];
+  for (let i=0;i<planetData.length;i++) for (let j=i+1;j<planetData.length;j++){
+    const diff2=Math.min(Math.abs(mod360(planetData[i].lon-planetData[j].lon)),
+                         360-Math.abs(mod360(planetData[i].lon-planetData[j].lon)));
+    for (const asp of ASP_CHART) {
+      if (Math.abs(diff2-asp.ang)<asp.orb){
+        const ai=lonToAngle(planetData[i].lon,asc), aj=lonToAngle(planetData[j].lon,asc);
+        const ri=r_center+(r_house-r_center)*0.18;
+        ctx.beginPath();
+        ctx.moveTo(CX+Math.cos(ai)*ri,CY+Math.sin(ai)*ri);
+        ctx.lineTo(CX+Math.cos(aj)*ri,CY+Math.sin(aj)*ri);
+        ctx.strokeStyle=asp.col; ctx.lineWidth=0.8; ctx.stroke(); break;
+      }
+    }
+  }
+
+  // Planet glyphs
+  const placed=[];
+  for (const [idx,p] of planetData.entries()){
+    const a=lonToAngle(p.lon,asc);
+    let pr=r_center+(r_house-r_center)*0.35;
+    for (const pl of placed){ if(Math.abs(mod360(p.lon-pl.lon+180)-180)<10) pr+=R*0.065; }
+    placed.push({lon:p.lon});
+    const px=CX+Math.cos(a)*pr, py=CY+Math.sin(a)*pr;
+    const er=r_inner-R*0.013;
+    ctx.beginPath(); ctx.arc(CX+Math.cos(a)*er,CY+Math.sin(a)*er,R*0.011,0,Math.PI*2);
+    ctx.fillStyle=p.retro?p.color+'99':p.color; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a)*er,CY+Math.sin(a)*er); ctx.lineTo(px,py);
+    ctx.strokeStyle=p.color+'44'; ctx.lineWidth=0.6; ctx.stroke();
+    ctx.save(); ctx.translate(px,py);
+    ctx.shadowColor=p.color; ctx.shadowBlur=p.retro?4:10;
+    ctx.font=`bold ${R*0.062}px serif`;
+    ctx.fillStyle=p.retro?p.color+'99':p.color;
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(p.sym,0,0);
+    if(p.retro){ ctx.font=`${R*0.028}px serif`; ctx.fillStyle='#e07060'; ctx.fillText('℞',R*0.04,-R*0.04); }
+    ctx.restore();
+  }
+
+  // Sensitive point markers（×印スタイル）
+  for (const s of SENSITIVE) {
+    if (s.sym==='AC'||s.sym==='DC'||s.sym==='MC'||s.sym==='IC') continue; // 軸は既に描画済み
+    const a = lonToAngle(s.lon, asc);
+    const er = r_inner - R*0.013;
+    // 黄経上の小マーカー（ひし形）
+    ctx.save();
+    ctx.translate(CX+Math.cos(a)*er, CY+Math.sin(a)*er);
+    ctx.rotate(Math.PI/4);
+    ctx.strokeStyle = s.color;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-R*0.009, -R*0.009, R*0.018, R*0.018);
+    ctx.restore();
+    // ラベル（内側に配置・天体より少し外）
+    let pr = r_center + (r_house - r_center) * 0.60;
+    for (const pl of placed) { if(Math.abs(mod360(s.lon-pl.lon+180)-180)<8) pr += R*0.065; }
+    placed.push({lon: s.lon});
+    const px = CX+Math.cos(a)*pr, py = CY+Math.sin(a)*pr;
+    ctx.beginPath();
+    ctx.moveTo(CX+Math.cos(a)*er, CY+Math.sin(a)*er);
+    ctx.lineTo(px, py);
+    ctx.strokeStyle = s.color+'55'; ctx.lineWidth=0.5; ctx.stroke();
+    ctx.save(); ctx.translate(px, py);
+    ctx.font = `${R*0.048}px serif`;
+    ctx.fillStyle = s.color;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.shadowColor=s.color; ctx.shadowBlur=6;
+    ctx.fillText(s.sym, 0, 0);
+    ctx.restore();
+  }
+
+  // Axis labels
+  function axisLabel(label,lon,col){
+    const a=lonToAngle(lon,asc), lr=r_outer+R*0.055;
+    ctx.save(); ctx.translate(CX+Math.cos(a)*lr,CY+Math.sin(a)*lr);
+    ctx.font=`bold ${R*0.044}px 'Cinzel',serif`; ctx.fillStyle=col;
+    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(label,0,0); ctx.restore();
+  }
+  axisLabel('AC',asc,'#f0d080'); axisLabel('DC',mod360(asc+180),'#f0d08088');
+  axisLabel('MC',mc,'#80d0f0');  axisLabel('IC',mod360(mc+180),'#80d0f088');
+
+  ctx.beginPath(); ctx.arc(CX,CY,r_outer,0,Math.PI*2);
+  ctx.strokeStyle='#c9a84c55'; ctx.lineWidth=1.5; ctx.stroke();
+
+  updateUI(days, ramc, asc, mc, cusps, planetData, SENSITIVE);
+}
+
+// ── UI UPDATE ──────────────────────────────────
+function updateUI(days, ramc, asc, mc, cusps, planetData, SENSITIVE) {
+  const base  = startDateToUTC(startDateStr);
+  const cur   = new Date(base.getTime() + days * 86400 * 1000);
+  const local = new Date(cur.getTime() + tzOffsetMs());
+  const hh=String(local.getUTCHours()).padStart(2,'0');
+  const mm=String(local.getUTCMinutes()).padStart(2,'0');
+  const yy=local.getUTCFullYear();
+  const mo=String(local.getUTCMonth()+1).padStart(2,'0');
+  const dd=String(local.getUTCDate()).padStart(2,'0');
+  const tz = currentTZ;
+  const tzLabel = `UTC${tz>=0?'+':''}${tz%1===0?tz:tz.toFixed(1)}`;
+
+  document.getElementById('time-display').textContent=`${hh}:${mm} ${tzLabel}`;
+  document.getElementById('date-display').textContent=`${yy}.${mo}.${dd}`;
+  document.getElementById('day-num').textContent=Math.floor(days);
+  document.getElementById('date-input').value=`${yy}-${mo}-${dd}`;
+  document.getElementById('timeline-slider').value=Math.min(days,365);
+
+  const ascSign=lonToSign(asc), ascDeg=lonInSign(asc);
+  document.getElementById('asc-val').textContent=
+    `${SIGNS[ascSign]}${SIGN_NAMES[ascSign]} ${Math.floor(ascDeg)}°${Math.floor((ascDeg%1)*60)}'`;
+
+  const sunLon=planetData[0].lon, season=getSeason(sunLon);
+  document.getElementById('season-icon').textContent=season.icon;
+  document.getElementById('season-name').textContent=season.name;
+  document.getElementById('sun-sign-info').textContent=
+    `太陽星座: ${SIGNS[lonToSign(sunLon)]} ${SIGN_NAMES[lonToSign(sunLon)]}`;
+
+  document.getElementById('planet-table').innerHTML=planetData.map(p=>`
+    <div class="planet-row">
+      <span class="planet-symbol" style="color:${p.color}">${p.sym}</span>
+      <span class="planet-name">${p.name}</span>
+      <span class="planet-sign">${SIGNS[p.sign]}</span>
+      <span class="planet-deg">${Math.floor(p.deg)}°${Math.floor((p.deg%1)*60)}'</span>
+      <span class="planet-house">第${p.house}室</span>
+      ${p.retro?'<span class="retro">℞</span>':''}
+    </div>`).join('');
+
+  document.getElementById('sensitive-table').innerHTML=SENSITIVE.map(s=>`
+    <div class="planet-row">
+      <span class="planet-symbol" style="color:${s.color};font-size:13px;">${s.sym}</span>
+      <span class="planet-name">${s.name}</span>
+      <span class="planet-sign">${SIGNS[s.sign]}</span>
+      <span class="planet-deg">${Math.floor(s.deg)}°${Math.floor((s.deg%1)*60)}'</span>
+      <span class="planet-house">第${s.house}室</span>
+    </div>`).join('');
+
+  document.getElementById('house-list').innerHTML =
+    `<div style="font-size:8px;color:#556;margin-bottom:6px;letter-spacing:0.05em;">
+      ※カスプ（ハウス開始点）のサインと度数
+    </div>` +
+    cusps.map((c,i) => {
+      const sign = lonToSign(c), deg = lonInSign(c);
+      const planetsInHouse = planetData.filter(p => p.house === i+1).map(p => p.sym).join('') +
+    SENSITIVE.filter(s => s.house === i+1).map(s => s.sym).join('');
+      return `<div class="house-item">
+        <span class="house-num">${HOUSE_NAMES[i]}</span>
+        <span class="house-sign-sym">${SIGNS[sign]}</span>
+        <span class="house-deg-sm">${Math.floor(deg)}°${Math.floor((deg%1)*60)}'</span>
+        <span style="font-size:11px;color:#c9a84c88;margin-left:2px;">${planetsInHouse}</span>
+      </div>`;
+    }).join('');
+
+  updateAspectTable([...planetData, ...SENSITIVE]);
+}
+
+// ── ANIMATION ──────────────────────────────────
+let elapsed=0, lastTs=null, playing=false;
+let speedHours=1, speed=speedHours/24; // 60分/秒デフォルト
+
+function loop(ts) {
+  if (!playing) return;
+  if (lastTs!==null) {
+    elapsed += (ts-lastTs)/1000*speed;
+    if (elapsed>=TOTAL_DAYS) { elapsed=TOTAL_DAYS; playing=false; lastTs=null; }
+  }
+  lastTs=ts;
+  drawChart(elapsed);
+  if (playing) requestAnimationFrame(loop);
+}
+
+function startLoop() {
+  if (!playing) { playing=true; lastTs=null; requestAnimationFrame(loop); }
+}
+
+// ── MONTH MARKERS ──────────────────────────────
+function updateMonthMarkers(str) {
+  const base=new Date(str+'T00:00:00+09:00');
+  const el=document.getElementById('month-markers');
+  el.innerHTML='';
+  for (let i=0;i<=6;i++){
+    const d=new Date(base.getTime()+(i/6)*365*86400*1000);
+    const sp=document.createElement('span');
+    sp.className='month-mark';
+    sp.textContent=`${d.getMonth()+1}月`;
+    el.appendChild(sp);
+  }
+}
+
+function tzOffsetMs() {
+  // currentTZ (hours, may be fractional like 5.5) → milliseconds
+  return currentTZ * 3600 * 1000;
+}
+
+function startDateToUTC(str) {
+  // "YYYY-MM-DDTHH:MM" (local) → UTC Date object
+  const [datePart, timePart='12:00'] = str.split('T');
+  const [y,m,d] = datePart.split('-').map(Number);
+  const [hh,mi] = timePart.split(':').map(Number);
+  return new Date(Date.UTC(y, m-1, d, hh, mi) - tzOffsetMs());
+}
+
+// ── START DATE ─────────────────────────────────
+function applyStartDate(str) {
+  startDateStr = str;
+  START_JD = dateStrToJD(str);
+  const datePart = str.split('T')[0];
+  const timePart = str.includes('T') ? str.split('T')[1] : '12:00';
+  // 終了日 = 起点UTC + 365日 → ローカル日付
+  const endUTC = new Date(startDateToUTC(str).getTime() + 365*86400*1000);
+  const endLocal = new Date(endUTC.getTime() + tzOffsetMs());
+  const endStr = endLocal.toISOString().slice(0,10);
+  document.getElementById('date-input').min = datePart;
+  document.getElementById('date-input').max = endStr;
+  document.getElementById('date-input').value = datePart;
+  const fmt = s => s.replace(/-/g,'.');
+  const tz = currentTZ;
+  const tzLabel = `UTC${tz>=0?'+':''}${tz%1===0?tz:tz.toFixed(1)}`;
+  document.getElementById('subtitle-range').textContent =
+    `${fmt(datePart)} ${timePart} ${tzLabel} 起点 → ${fmt(endStr)}`;
+  updateMonthMarkers(datePart);
+  playing=false; lastTs=null; elapsed=0;
+  trailData.forEach(t=>t.length=0);
+  drawChart(0);
+}
+
+function applyCity(city) {
+  currentCity = city;
+  LAT = city.lat; LON = city.lon; currentTZ = city.tz;
+  // 緯度経度をsubtitleに反映
+  const latStr = `${Math.abs(city.lat).toFixed(2)}°${city.lat>=0?'N':'S'}`;
+  const lonStr = `${Math.abs(city.lon).toFixed(2)}°${city.lon>=0?'E':'W'}`;
+  document.getElementById('subtitle-city').textContent = `${city.name} ${latStr} ${lonStr}`;
+  // 起点を再計算してリセット
+  applyStartDate(startDateStr);
+}
+
+// ── CITY SELECT INIT ───────────────────────────
+(function initCitySelect() {
+  const sel = document.getElementById('city-select');
+  // 地域グループ
+  const regions = [
+    { label:'── 日本 ──',        cities: CITIES.slice(0,5)   },
+    { label:'── アジア ──',      cities: CITIES.slice(5,20)  },
+    { label:'── ヨーロッパ ──',  cities: CITIES.slice(20,32) },
+    { label:'── アフリカ・中東 ──',cities:CITIES.slice(32,36)},
+    { label:'── 南北アメリカ ──',cities: CITIES.slice(36,48) },
+    { label:'── オセアニア ──',  cities: CITIES.slice(48)    },
+  ];
+  for (const region of regions) {
+    const og = document.createElement('optgroup');
+    og.label = region.label;
+    for (const city of region.cities) {
+      const op = document.createElement('option');
+      op.value = CITIES.indexOf(city);
+      op.textContent = `${city.name} (${city.name_en})`;
+      og.appendChild(op);
+    }
+    sel.appendChild(og);
+  }
+  sel.value = 0;
+  sel.onchange = () => applyCity(CITIES[parseInt(sel.value)]);
+})();
+
+// ── EVENT HANDLERS ─────────────────────────────
+document.getElementById('btn-start-set').onclick=()=>{
+  const v=document.getElementById('start-date-input').value; if(v) applyStartDate(v); };
+document.getElementById('start-date-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('btn-start-set').click(); });
+
+document.getElementById('btn-play').onclick=()=>{ if(elapsed>=TOTAL_DAYS) elapsed=0; startLoop(); };
+document.getElementById('btn-pause').onclick=()=>{ playing=false; lastTs=null; };
+document.getElementById('btn-reset').onclick=()=>{
+  const now = nowLocalStr();
+  document.getElementById('start-date-input').value = now;
+  applyStartDate(now); // elapsed=0・drawChart(0)もapplyStartDate内で実行
+};
+
+document.getElementById('speed-input').oninput=function(){
+  const mins=Math.max(1,parseInt(this.value)||1);
+  speed=mins/60/24; };
+
+document.getElementById('timeline-slider').oninput=function(){
+  playing=false; lastTs=null;
+  elapsed=parseFloat(this.value);
+  trailData.forEach(t=>t.length=0);
+  drawChart(elapsed); };
+
+document.getElementById('btn-goto').onclick=()=>{
+  const val=document.getElementById('date-input').value; if(!val) return;
+  const days=(new Date(val+'T00:00:00+09:00')-new Date(startDateStr+'T00:00:00+09:00'))/86400000;
+  elapsed=Math.max(0,Math.min(TOTAL_DAYS,days));
+  document.getElementById('timeline-slider').value=elapsed;
+  trailData.forEach(t=>t.length=0);
+  drawChart(elapsed); };
+document.getElementById('date-input').addEventListener('keydown',e=>{
+  if(e.key==='Enter') document.getElementById('btn-goto').click(); });
+
+// ── INIT ───────────────────────────────────────
+document.getElementById('start-date-input').value = startDateStr;
+applyStartDate(startDateStr);
+
+// ── PWA Service Worker ─────────────────────────
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
