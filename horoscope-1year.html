@@ -1079,7 +1079,9 @@ document.getElementById('timeline-slider').oninput=function(){
 
 document.getElementById('btn-goto').onclick=()=>{
   const val=document.getElementById('date-input').value; if(!val) return;
-  const days=(new Date(val+'T00:00:00+09:00')-new Date(startDateStr+'T00:00:00+09:00'))/86400000;
+  const target = new Date(Date.UTC(...val.split('-').map(Number).map((v,i)=>i===1?v-1:v)) - tzOffsetMs());
+  const base   = startDateToUTC(startDateStr);
+  const days   = (target - base) / 86400000;
   elapsed=Math.max(0,Math.min(TOTAL_DAYS,days));
   document.getElementById('timeline-slider').value=elapsed;
   trailData.forEach(t=>t.length=0);
