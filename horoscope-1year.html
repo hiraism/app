@@ -56,7 +56,7 @@
   #timeline-slider { width:100%; accent-color:var(--gold); cursor:pointer; height:4px; }
   #month-markers { display:flex; justify-content:space-between; margin-top:3px; padding:0 1px; }
   .month-mark { font-size:9px; color:#8899aa; letter-spacing:0; }
-  #house-list { display:grid; grid-template-columns:1fr 1fr; gap:2px 8px; font-size:9px; color:#7a8aaa; }
+  #house-list { display:grid; grid-template-columns:1fr 1fr; grid-template-rows: repeat(6, auto); grid-auto-flow:column; gap:2px 8px; font-size:9px; color:#7a8aaa; }
   .house-item { display:flex; gap:4px; align-items:center; }
   .house-num  { color:var(--gold); font-family:'Cinzel',serif; width:20px; font-size:9px; }
   .house-sign-sym { font-size:12px; }
@@ -178,6 +178,7 @@
     </div>
     <div class="panel-box">
       <h3>HOUSES ハウス</h3>
+      <div style="font-size:8px;color:#556;margin-bottom:6px;letter-spacing:0.05em;">※カスプ（ハウス開始点）のサインと度数</div>
       <div id="house-list"></div>
     </div>
   </div>
@@ -722,9 +723,6 @@ function updateUI(days, ramc, asc, mc, cusps, planetData, SENSITIVE) {
     </div>`).join('');
 
   document.getElementById('house-list').innerHTML =
-    `<div style="font-size:8px;color:#556;margin-bottom:6px;letter-spacing:0.05em;">
-      ※カスプ（ハウス開始点）のサインと度数
-    </div>` +
     cusps.map((c,i) => {
       const sign = lonToSign(c), deg = lonInSign(c);
       const planetsInHouse = planetData.filter(p => p.house === i+1).map(p => p.sym).join('') +
