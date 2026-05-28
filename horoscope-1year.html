@@ -148,6 +148,7 @@
           <button id="btn-play">▶ PLAY</button>
           <button id="btn-pause">⏸ PAUSE</button>
           <button id="btn-reset">↺ RESET</button>
+          <button id="btn-pdf">⬇ 画像保存</button>
         </div>
         <div id="progress-wrap">
           <input type="range" id="timeline-slider" min="0" max="365" step="0.01" value="0">
@@ -820,7 +821,212 @@ function applyCity(city) {
   applyStartDate(startDateStr);
 }
 
-// ── CITY SELECT INIT ───────────────────────────
+// ── IMAGE SAVE ─────────────────────────────────
+document.getElementById('btn-pdf').onclick = () => {
+  const btn = document.getElementById('btn-pdf');
+  btn.textContent = '⏳ 生成中...';
+  btn.disabled = true;
+
+  setTimeout(() => {
+    try {
+      const chartCanvas = document.getElementById('chart');
+      const cw = chartCanvas.width, ch = chartCanvas.height;
+
+      // テキストデータ収集
+      const dateStr = document.getElementById('date-display').textContent;
+      const timeStr = document.getElementById('time-display').textContent;
+      const ascStr  = document.getElementById('asc-val').textContent;
+      const cityStr = document.getElementById('subtitle-city').textContent;
+      const seasonIcon = document.getElementById('season-icon').textContent;
+      const seasonName = document.getElementById('season-name').textContent;
+      const sunInfo    = document.getElementById('sun-sign-info').textContent;
+      const rows  = [...document.querySelectorAll('#planet-table .planet-row')].map(r=>r.textContent.trim().replace(/\s+/g,' '));
+      const srows = [...document.querySelectorAll('#sensitive-table .planet-row')].map(r=>r.textContent.trim().replace(/\s+/g,' '));
+      const hrows = [...document.querySelectorAll('#house-list .house-item')].map(r=>r.textContent.trim().replace(/\s+/g,' '));
+
+      // アスペクト表データ収集
+      const aspTable = document.querySelector('table.asp-table');
+      const aspHeaders = aspTable ? [...aspTable.querySelectorAll('thead th')].map(th=>th.textContent.trim()) : [];
+      const aspRows = aspTable ? [...aspTable.querySelectorAll('tbody tr')].map(tr=>[...tr.querySelectorAll('td')].map(td=>td.textContent.trim())) : [];
+
+      // レイアウト定数
+      const SCALE = 2;
+      const PW = 900; // 全体幅
+      const MARGIN = 20;
+      const COL1 = cw;        // チャート幅
+      const COL2 = PW - cw - MARGIN*3; // 右パネル幅
+
+      // アスペクト表の高さ計算
+      const ASP_CELL = 26, ASP_HEAD = 28;
+      const aspH = aspRows.length > 0 ? ASP_HEAD + aspRows.length * ASP_CELL + MARGIN*2 : 0;
+
+      // 右パネルの行数から高さ計算
+      const LINE = 15;
+      const rightH = 30 + 26 + (rows.length + srows.length + hrows.length/2 + 8) * LINE + 60;
+
+      const PH = MARGIN*2 + 48 + Math.max(ch, rightH) + aspH + 40;
+
+      const off = document.createElement('canvas');
+      off.width = PW * SCALE; off.height = PH * SCALE;
+      const c = off.getContext('2d');
+      c.scale(SCALE, SCALE);
+
+      // 背景
+      const bg = c.createRadialGradient(PW/2, PH/3, 0, PW/2, PH/2, PH);
+      bg.addColorStop(0, '#0b0e22'); bg.addColorStop(1, '#04050f');
+      c.fillStyle = bg; c.fillRect(0, 0, PW, PH);
+
+      // タイトルエリア
+      let y = MARGIN;
+      c.fillStyle = '#c9a84c'; c.font = 'bold 18px serif'; c.textAlign = 'center';
+      c.fillText('HOROSCOPE — 1 YEAR ANIMATION', PW/2, y+18); y+=28;
+      c.fillStyle = '#7a8aaa'; c.font = '11px sans-serif';
+      c.fillText(`${cityStr}　${dateStr} ${timeStr}`, PW/2, y+12); y+=20;
+      // 区切り線
+      c.strokeStyle='#c9a84c44'; c.lineWidth=0.5;
+      c.beginPath(); c.moveTo(MARGIN,y); c.lineTo(PW-MARGIN,y); c.stroke(); y+=10;
+
+      const contentTop = y;
+
+      // ── チャート（左） ──
+      c.drawImage(chartCanvas, MARGIN, contentTop, cw, ch);
+
+      // ── 右パネル ──
+      const rx = MARGIN + cw + MARGIN;
+      let ry = contentTop;
+
+      const gold = '#c9a84c', silver = '#b8c4d4', dim = '#7a8aaa';
+
+      const pTitle = (txt) => {
+        c.fillStyle = gold; c.font = 'bold 11px serif'; c.textAlign = 'left';
+        c.fillText(txt, rx, ry); ry += 4;
+        c.strokeStyle='#c9a84c44'; c.lineWidth=0.5;
+        c.beginPath(); c.moveTo(rx,ry); c.lineTo(rx+COL2,ry); c.stroke(); ry+=13;
+      };
+      const pRow = (txt, col=silver) => {
+        c.fillStyle=col; c.font='10px sans-serif'; c.textAlign='left';
+        c.fillText(txt, rx+2, ry); ry+=LINE;
+      };
+
+      // AC / 季節
+      c.fillStyle='#f0d080'; c.font='bold 13px serif'; c.textAlign='left';
+      c.fillText(`AC: ${ascStr}`, rx, ry+12); ry+=18;
+      c.fillStyle=dim; c.font='10px sans-serif';
+      c.fillText(`${seasonIcon} ${seasonName}　${sunInfo}`, rx, ry+10); ry+=20;
+
+      pTitle('PLANETS 天体');
+      rows.forEach(r => pRow(r));
+      ry += 6;
+
+      pTitle('SENSITIVE POINTS 感受点');
+      srows.forEach(r => pRow(r));
+      ry += 6;
+
+      pTitle('HOUSES ハウス');
+      hrows.forEach((r,i) => {
+        c.fillStyle=silver; c.font='10px sans-serif'; c.textAlign='left';
+        c.fillText(r, rx+2+(i%2)*(COL2/2), ry+Math.floor(i/2)*LINE);
+      });
+      ry += Math.ceil(hrows.length/2)*LINE + 6;
+
+      // ── アスペクト表（下部全幅） ──
+      if (aspRows.length > 0) {
+        const aspTop = contentTop + Math.max(ch, ry - contentTop) + MARGIN;
+        // 区切り線
+        c.strokeStyle='#c9a84c44'; c.lineWidth=0.5;
+        c.beginPath(); c.moveTo(MARGIN,aspTop-8); c.lineTo(PW-MARGIN,aspTop-8); c.stroke();
+
+        c.fillStyle=gold; c.font='bold 12px serif'; c.textAlign='left';
+        c.fillText('ASPECTS アスペクト表', MARGIN, aspTop+2);
+
+        const cellW = Math.min(38, (PW - MARGIN*2) / (aspHeaders.length));
+        const tableLeft = MARGIN;
+        let ay = aspTop + ASP_HEAD;
+
+        // ヘッダー
+        aspHeaders.forEach((h,i)=>{
+          c.fillStyle=dim; c.font='9px serif'; c.textAlign='center';
+          c.fillText(h, tableLeft+i*cellW+cellW/2, aspTop+20);
+        });
+
+        // 行
+        aspRows.forEach((row, ri) => {
+          row.forEach((cell, ci) => {
+            const cx2 = tableLeft+ci*cellW, cy2 = ay+ri*ASP_CELL;
+            // セル背景色
+            const cls = aspTable.querySelectorAll('tbody tr')[ri]?.querySelectorAll('td')[ci]?.className || '';
+            if      (cls.includes('asp-con')) c.fillStyle='rgba(248,240,128,.12)';
+            else if (cls.includes('asp-sex')) c.fillStyle='rgba(136,224,136,.10)';
+            else if (cls.includes('asp-squ')) c.fillStyle='rgba(224,96,96,.12)';
+            else if (cls.includes('asp-tri')) c.fillStyle='rgba(136,168,240,.12)';
+            else if (cls.includes('asp-opp')) c.fillStyle='rgba(224,96,224,.12)';
+            else c.fillStyle='transparent';
+            if (!cls.includes('asp-none') && !cls.includes('asp-self')) {
+              c.fillRect(cx2, cy2-ASP_CELL+6, cellW, ASP_CELL);
+            }
+            // テキスト色
+            if      (cls.includes('asp-con')) c.fillStyle='#f8f080';
+            else if (cls.includes('asp-sex')) c.fillStyle='#88e088';
+            else if (cls.includes('asp-squ')) c.fillStyle='#e06060';
+            else if (cls.includes('asp-tri')) c.fillStyle='#88a8f0';
+            else if (cls.includes('asp-opp')) c.fillStyle='#e060e0';
+            else if (cls.includes('row-header')) c.fillStyle=dim;
+            else c.fillStyle='#223';
+            c.font = cls.includes('row-header') ? '9px serif' : '11px serif';
+            c.textAlign='center';
+            c.fillText(cell, cx2+cellW/2, cy2);
+          });
+          // 行区切り
+          c.strokeStyle='rgba(255,255,255,.05)'; c.lineWidth=0.4;
+          c.beginPath(); c.moveTo(tableLeft,ay+ri*ASP_CELL+4); c.lineTo(tableLeft+aspHeaders.length*cellW,ay+ri*ASP_CELL+4); c.stroke();
+        });
+
+        // 凡例
+        const legendY = ay + aspRows.length*ASP_CELL + 14;
+        const legends = [['☌合 0°','#f8f080'],['⚹六分 60°','#88e088'],['□四分 90°','#e06060'],['△三分 120°','#88a8f0'],['☍対向 180°','#e060e0']];
+        legends.forEach((l,i)=>{
+          c.fillStyle=l[1]; c.font='10px sans-serif'; c.textAlign='left';
+          c.fillText(l[0], MARGIN+i*120, legendY);
+        });
+      }
+
+      const dataUrl = off.toDataURL('image/png');
+      const now2 = new Date();
+      const ts = `${now2.getFullYear()}${String(now2.getMonth()+1).padStart(2,'0')}${String(now2.getDate()).padStart(2,'0')}_${String(now2.getHours()).padStart(2,'0')}${String(now2.getMinutes()).padStart(2,'0')}`;
+
+      // オーバーレイ表示
+      const overlay = document.createElement('div');
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:9999;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:12px;';
+
+      const closeBtn = document.createElement('button');
+      closeBtn.textContent = '✕ 閉じる';
+      closeBtn.style.cssText = 'background:rgba(201,168,76,.2);border:1px solid #c9a84c;color:#c9a84c;font-size:13px;padding:8px 24px;border-radius:6px;cursor:pointer;margin-bottom:10px;flex-shrink:0;';
+      closeBtn.onclick = () => document.body.removeChild(overlay);
+
+      const msg = document.createElement('p');
+      msg.style.cssText = 'color:#c9a84c;font-size:12px;text-align:center;margin:0 0 10px;line-height:1.6;';
+      msg.innerHTML = window.ontouchstart !== undefined
+        ? '👆 画像を長押し →「写真に追加」で保存'
+        : '右クリック →「名前を付けて保存」で保存';
+
+      const img = document.createElement('img');
+      img.src = dataUrl; img.style.cssText = 'max-width:100%;border-radius:6px;';
+
+      const dlLink = document.createElement('a');
+      dlLink.href=dataUrl; dlLink.download=`horoscope_${ts}.png`;
+      dlLink.style.cssText='color:#80d0f0;font-size:11px;margin-top:8px;' + (('ontouchstart' in window)?'display:none':'');
+      dlLink.textContent='💾 ダウンロード';
+
+      overlay.append(closeBtn, msg, img, dlLink);
+      document.body.appendChild(overlay);
+
+    } catch(e) {
+      alert('生成に失敗しました: '+e.message);
+    } finally {
+      btn.textContent='⬇ 画像保存'; btn.disabled=false;
+    }
+  }, 50);
+};
 (function initCitySelect() {
   const sel = document.getElementById('city-select');
   // 地域グループ
