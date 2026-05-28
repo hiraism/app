@@ -292,8 +292,20 @@ let START_JD = dateStrToJD(startDateStr);
 
 const SIGNS      = ['♈','♉','♊','♋','♌','♍','♎','♏','♐','♑','♒','♓'];
 const SIGN_NAMES = ['牡羊','牡牛','双子','蟹','獅子','乙女','天秤','蠍','射手','山羊','水瓶','魚'];
-const SIGN_COLORS= ['#e06050','#7cb87c','#f0c850','#6ca0d8','#f0a830','#7cb87c',
-                    '#88a8d0','#904040','#9060b0','#607890','#5890b8','#8868a0'];
+const SIGN_COLORS= [
+  '#ff4422', // ♈牡羊  火
+  '#aa7744', // ♉牡牛  地
+  '#88aacc', // ♊双子  風
+  '#4488cc', // ♋蟹    水
+  '#ff4422', // ♌獅子  火
+  '#aa7744', // ♍乙女  地
+  '#88aacc', // ♎天秤  風
+  '#4488cc', // ♏蠍    水
+  '#ff4422', // ♐射手  火
+  '#aa7744', // ♑山羊  地
+  '#88aacc', // ♒水瓶  風
+  '#4488cc', // ♓魚    水
+];
 const HOUSE_NAMES= ['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'];
 const TOTAL_DAYS = 365;
 
@@ -477,21 +489,42 @@ function drawChart(days) {
 
   // Zodiac sectors
   for (let s=0;s<12;s++){
-    const a1=lonToAngle(s*30,asc), a2=lonToAngle((s+1)*30,asc);
+    // lonToAngle: 黄経増加→角度が時計回りに減少
+    // s*30の黄経→角度a1、(s+1)*30→a2（a2 = a1 - 30°ラジアン）
+    const a1 = lonToAngle(s*30,     asc);
+    const a2 = a1 - Math.PI/6; // 常に時計回りに30°
+
+    // 外弧(a1→a2,時計回り=false) → 内弧(a2→a1,反時計=true) で正確な扇形
     ctx.beginPath();
-    ctx.moveTo(CX+Math.cos(a1)*r_inner,CY+Math.sin(a1)*r_inner);
-    ctx.arc(CX,CY,r_outer,a1,a2,false); ctx.arc(CX,CY,r_inner,a2,a1,true); ctx.closePath();
-    ctx.fillStyle=SIGN_COLORS[s]+'20'; ctx.fill();
-    ctx.strokeStyle=SIGN_COLORS[s]+'44'; ctx.lineWidth=0.5; ctx.stroke();
-    const ma=lonToAngle(s*30+15,asc), sr=(r_inner+r_outer)/2;
-    ctx.save(); ctx.translate(CX+Math.cos(ma)*sr,CY+Math.sin(ma)*sr);
-    ctx.font=`${R*0.062}px serif`; ctx.fillStyle=SIGN_COLORS[s]+'dd';
-    ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(SIGNS[s],0,0); ctx.restore();
+    ctx.moveTo(CX + Math.cos(a1)*r_inner, CY + Math.sin(a1)*r_inner);
+    ctx.lineTo(CX + Math.cos(a1)*r_outer, CY + Math.sin(a1)*r_outer);
+    ctx.arc(CX, CY, r_outer, a1, a2, true);  // 時計回り30°
+    ctx.lineTo(CX + Math.cos(a2)*r_inner, CY + Math.sin(a2)*r_inner);
+    ctx.arc(CX, CY, r_inner, a2, a1, false); // 反時計回り30°
+    ctx.closePath();
+    ctx.fillStyle = SIGN_COLORS[s]+'50'; ctx.fill();
+    ctx.strokeStyle = SIGN_COLORS[s]+'cc'; ctx.lineWidth=0.8; ctx.stroke();
+
+    // グリフ（中点）
+    const ma = a1 - Math.PI/12; // 15°
+    const sr = (r_inner+r_outer)/2;
+    ctx.save();
+    ctx.translate(CX+Math.cos(ma)*sr, CY+Math.sin(ma)*sr);
+    ctx.font=`bold ${R*0.066}px serif`;
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.strokeStyle='rgba(0,0,0,0.95)'; ctx.lineWidth=4; ctx.lineJoin='round';
+    ctx.strokeText(SIGNS[s],0,0);
+    ctx.fillStyle=SIGN_COLORS[s];
+    ctx.fillText(SIGNS[s],0,0);
+    ctx.restore();
+
+    // 度数目盛り
     for (let d=0;d<30;d++){
-      const ta=lonToAngle(s*30+d,asc), tl=d%5===0?R*0.038:R*0.018;
+      const ta = a1 - d*Math.PI/180;
+      const tl = d%5===0 ? R*0.038 : R*0.018;
       ctx.beginPath();
-      ctx.moveTo(CX+Math.cos(ta)*(r_outer-tl),CY+Math.sin(ta)*(r_outer-tl));
-      ctx.lineTo(CX+Math.cos(ta)*r_outer,CY+Math.sin(ta)*r_outer);
+      ctx.moveTo(CX+Math.cos(ta)*(r_outer-tl), CY+Math.sin(ta)*(r_outer-tl));
+      ctx.lineTo(CX+Math.cos(ta)*r_outer,      CY+Math.sin(ta)*r_outer);
       ctx.strokeStyle='#ffffff1a'; ctx.lineWidth=0.7; ctx.stroke();
     }
   }
